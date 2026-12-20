@@ -1,0 +1,81 @@
+# Experimental hosted-runner build. Isolated from the production bfme branch.
+name: BFME Android APK (hosted test)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - test/hosted-apk
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bfme-hosted-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      BFME_BUILD_NUMBER: ${{ github.run_number }}
+      BFME_JOBS: "3"
+      BFME_MEM_LIMIT: 10g
+      BFME_DEV_ARGS: "1"
+    steps:
+      - name: Free runner disk space
+        run: |
+          echo "Disk before cleanup:"
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          echo "Disk after cleanup:"
+          df -h /
+
+      - name: Checkout source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+          lfs: false
+
+      - name: Initialize DXVK submodule
+        run: |
+          git submodule update --init --depth 1 references/fbraz3-dxvk
+          git -C references/fbraz3-dxvk submodule update --init --depth 1
+
+      - name: Check hosted build environment
+        run: |
+          docker info
+          df -h /
+          free -h
+          nproc
+
+      - name: Build pinned Android toolchain image
+        run: tools/build-apk.sh --image-only
+
+      - name: Build and verify APK
+        run: tools/build-apk.sh
+
+      - name: Upload APK and checksum
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bfme-hosted-apk-${{ github.run_number }}
+          path: |
+            out/*.apk
+            out/*.sha256
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bfme-hosted-build-logs-${{ github.run_number }}
+          path: |
+            logs/
+            build/android-vulkan/vcpkg-manifest-install.log
+          if-no-files-found: warn
+          retention-days: 14
