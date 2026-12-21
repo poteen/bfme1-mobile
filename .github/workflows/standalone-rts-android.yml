@@ -1,0 +1,52 @@
+name: Standalone RTS Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - standalone-rts
+    paths:
+      - "standalone/**"
+      - ".github/workflows/standalone-rts-android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standalone-rts-android
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: standalone/android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          sha256sum app/build/outputs/apk/debug/app-debug.apk | tee app/build/outputs/apk/debug/app-debug.apk.sha256
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: standalone-rts-debug-apk
+          path: |
+            standalone/android/app/build/outputs/apk/debug/app-debug.apk
+            standalone/android/app/build/outputs/apk/debug/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
