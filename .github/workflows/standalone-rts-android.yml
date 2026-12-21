@@ -47,6 +47,6 @@ jobs:
           name: standalone-rts-debug-apk
           path: |
             standalone/android/app/build/outputs/apk/debug/app-debug.apk
-            standalone/android/app/build/outputs/apk/debug/app/build/outputs/apk/debug/app-debug.apk.sha256
+            standalone/android/app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14
